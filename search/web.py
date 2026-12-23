@@ -13,47 +13,22 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from search.engine import SearchEngine
-from search.models import Document
+from search.main import DEFAULT_DB_PATH, load_documents
 from search.normalizer import HungarianNormalizer
-from search.tokenizer import RegexTokenizer
 from search.snippet import SnippetGenerator
+from search.tokenizer import RegexTokenizer
 
 STYLE_DIR = Path(__file__).resolve().parent / "style"
 STYLE_PATH = STYLE_DIR / "style.css"
 
 
-def create_engine() -> SearchEngine:
-    sample_docs = [
-        Document(
-            doc_id="1",
-            title="Fordított index és TF-IDF alapok",
-            url="https://example.local/inverted-index",
-            text="A keresőmotorok fordított indexet használnak, hogy gyorsan megtalálják a kulcsszavakat tartalmazó oldalakat.",
-        ),
-        Document(
-            doc_id="2",
-            title="Automataelmélet és reguláris nyelvek",
-            url="https://example.local/automata",
-            text="A determinisztikus véges automaták és a kontextusfüggetlen nyelvek a formális nyelvek elméletének alapjai.",
-        ),
-        Document(
-            doc_id="3",
-            title="Kereső rangsorolás és PageRank",
-            url="https://example.local/pagerank",
-            text="A hivatkozási gráf struktúrája és a koszinusz-hasonlóság segít eldönteni, melyik találat kerül előre.",
-        ),
-        Document(
-            doc_id="4",
-            title="Python szövegfeldolgozás",
-            url="https://example.local/python-nlp",
-            text="Tokenizálás, normalizálás és szótárak segítségével egyszerű keresőmotor is felépíthető Pythonban.",
-        ),
-    ]
+def create_engine(db_path: Path = DEFAULT_DB_PATH) -> SearchEngine:
+    docs = load_documents(db_path)
     normalizer = HungarianNormalizer()
     tokenizer = RegexTokenizer(normalizer=normalizer)
     snippet_generator = SnippetGenerator(normalizer=normalizer)
     engine = SearchEngine(tokenizer=tokenizer, snippet_generator=snippet_generator)
-    engine.index_documents(sample_docs)
+    engine.index_documents(docs)
     return engine
 
 
@@ -94,6 +69,12 @@ class SearchRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
 
+        if parsed.path == "/favicon.ico":
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
         if parsed.path == "/style/style.css":
             if not STYLE_PATH.exists():
                 self.send_error(404, "Style Not Found")
@@ -109,6 +90,7 @@ class SearchRequestHandler(BaseHTTPRequestHandler):
         if parsed.path != "/":
             self.send_error(404, "Not Found")
             return
+
 
         params = parse_qs(parsed.query)
         query = params.get("q", [""])[0].strip()

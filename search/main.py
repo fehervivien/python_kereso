@@ -11,19 +11,23 @@ if str(ROOT_DIR) not in sys.path:
 from search.engine import SearchEngine
 from search.models import Document
 from search.normalizer import HungarianNormalizer
-from search.tokenizer import RegexTokenizer
 from search.snippet import SnippetGenerator
+from search.storage import SQLiteDocumentStore
+from search.tokenizer import RegexTokenizer
+
+DEFAULT_DB_PATH = ROOT_DIR / "search.db"
 
 """
 A keresőmotor működését demonstrálja:
-- Létrehoz egy mintadokumentumokból álló listát.
+- Betölti vagy inicializálja a dokumentumokat SQLite-ból.
 - Inicializálja a keresőmotort a magyar normalizálóval.
 - Indexeli a dokumentumokat.
-- Végrehajt néhány keresési lekérdezést, és kiírja a találatokat a konzolra snippetekkel együtt."""
+- Végrehajt néhány keresési lekérdezést, és kiírja a találatokat a konzolra snippetekkel együtt.
+"""
 
-def main() -> None:
-    # Létrehoz néhány mintadokumentumot a keresőmotor teszteléséhez
-    sample_docs = [
+
+def get_sample_documents() -> list[Document]:
+    return [
         Document(
             doc_id="1",
             title="Fordított index és TF-IDF alapok",
@@ -50,15 +54,23 @@ def main() -> None:
         ),
     ]
 
-    # Inicializálja a keresőmotort a magyar normalizálóval
+
+def load_documents(db_path: Path = DEFAULT_DB_PATH) -> list[Document]:
+    with SQLiteDocumentStore(db_path) as store:
+        if store.count() == 0:
+            store.upsert_many(get_sample_documents(), source="seed")
+        return store.list_documents()
+
+
+def main() -> None:
+    docs = load_documents()
+
     normalizer = HungarianNormalizer()
     tokenizer = RegexTokenizer(normalizer=normalizer)
     snippet_generator = SnippetGenerator(normalizer=normalizer)
     engine = SearchEngine(tokenizer=tokenizer, snippet_generator=snippet_generator)
-    # Indexeli a mintadokumentumokat
-    engine.index_documents(sample_docs)
+    engine.index_documents(docs)
 
-    # Végrehajt néhány keresési lekérdezést, és kiírja a találatokat a konzolra snippetekkel együtt.
     for query in ["fordított index", "automaták nyelvek", "rangsorolás"]:
         print(f"\nLekérdezés: '{query}'")
         hits = engine.search(query)
@@ -69,6 +81,6 @@ def main() -> None:
             print(f"  {rank}. [{hit.score:.4f}] {hit.document.title} ({hit.document.url})")
             print(f"     {hit.snippet}")
 
-# Főprogram
+
 if __name__ == "__main__":
     main()
