@@ -1,0 +1,18 @@
+
+Dokumentum: egy kereshető tartalom, például egy weboldal címe és szövege.
+
+Tokenizálás: a szöveg kisebb egységekre, általában szavakra bontása. Például: „Gyors keresőmotor” → ["Gyors", "keresőmotor"].
+
+Normalizálás: a szavak egységesítése, például kisbetűsítés vagy a magyar toldalékok kezelése, hogy a „keresőmotorok” és a „keresőmotor” összefüggőnek számíthasson.
+
+Fordított index: olyan szerkezet, amely megmutatja, melyik szó mely dokumentumokban fordul elő. Így nem kell minden keresésnél az összes dokumentum teljes szövegét végignézni.
+
+TF (term frequency): hányszor szerepel egy szó egy dokumentumban.
+
+IDF (inverse document frequency): azt fejezi ki, mennyire ritka egy szó az összes dokumentum között. A ritkább szavak általában jobban segítenek megkülönböztetni a találatokat.
+
+TF‑IDF: a TF és az IDF kombinációja; a szó dokumentumon belüli gyakoriságát és a gyűjteménybeli ritkaságát veszi figyelembe.
+
+Rangsorolás: a kereső pontszámot ad a dokumentumoknak, majd a legjobbakat teszi előre. Ebben a projektben a TF‑IDF-pontszámok összehasonlítása alapján történik.
+
+Snippet: rövid szövegrészlet, amely segít megérteni, miért lehet releváns egy találat.
