@@ -1,0 +1,27 @@
+# Python / virtuális környezet
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# SQLite adatbázisok és naplófájlok
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# IDE / szerkesztő
+.idea/
+.vscode/
+*.swp
+
+# Teszt / OS mellékfájlok
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
