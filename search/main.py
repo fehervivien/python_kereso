@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -9,6 +10,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from search.engine import SearchEngine
+from search.loader import ingest_directory
 from search.models import Document
 from search.normalizer import HungarianNormalizer
 from search.snippet import SnippetGenerator
@@ -19,6 +21,7 @@ DEFAULT_DB_PATH = ROOT_DIR / "search.db"
 
 """
 A keresőmotor működését demonstrálja:
+- Opcionálisan beindexel egy mappát (--ingest) az SQLite adatbázisba.
 - Betölti vagy inicializálja a dokumentumokat SQLite-ból.
 - Inicializálja a keresőmotort a magyar normalizálóval.
 - Indexeli a dokumentumokat.
@@ -62,8 +65,32 @@ def load_documents(db_path: Path = DEFAULT_DB_PATH) -> list[Document]:
         return store.list_documents()
 
 
-def main() -> None:
-    docs = load_documents()
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Python Kereső CLI")
+    parser.add_argument(
+        "--ingest",
+        type=Path,
+        default=None,
+        help="Mappa elérési útja (.txt és .md fájlok beolvasása az SQLite adatbázisba).",
+    )
+    parser.add_argument(
+        "--db",
+        type=Path,
+        default=DEFAULT_DB_PATH,
+        help="SQLite adatbázisfájl elérési útja (alapértelmezett: search.db).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    db_path = args.db
+
+    if args.ingest is not None:
+        count = ingest_directory(args.ingest, db_path=db_path)
+        print(f"Beindexelve {count} dokumentum a(z) '{args.ingest}' mappából ({db_path}).")
+
+    docs = load_documents(db_path)
 
     normalizer = HungarianNormalizer()
     tokenizer = RegexTokenizer(normalizer=normalizer)

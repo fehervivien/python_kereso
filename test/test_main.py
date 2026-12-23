@@ -34,6 +34,31 @@ class TestMainPersistence(unittest.TestCase):
             output = buf.getvalue()
             self.assertIn("Lekérdezés:", output)
 
+    def test_ingest_cli_persists_document_and_searches(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            docs_dir = tmp_path / "docs"
+            docs_dir.mkdir()
+            (docs_dir / "jegyzet.md").write_text(
+                "# Speciális automata jegyzet\n\nEgyedi kulcsszó: kwantumgrafikon.",
+                encoding="utf-8",
+            )
+            db_path = tmp_path / "ingest_search.db"
+
+            buf = io.StringIO()
+            argv = ["--ingest", str(docs_dir), "--db", str(db_path)]
+            with patch.object(search_main, "DEFAULT_DB_PATH", db_path), contextlib.redirect_stdout(buf):
+                search_main.main(argv)
+
+            output = buf.getvalue()
+            self.assertIn("Beindexelve 1 dokumentum", output)
+            self.assertIn("Lekérdezés:", output)
+
+            with SQLiteDocumentStore(db_path) as store:
+                docs = store.list_documents()
+                titles = {doc.title for doc in docs}
+                self.assertIn("Speciális automata jegyzet", titles)
+
 
 if __name__ == "__main__":
     unittest.main()
