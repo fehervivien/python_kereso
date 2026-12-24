@@ -29,8 +29,11 @@ class TestMainPersistence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             db_path = Path(tmp_dir) / "main_search.db"
             buf = io.StringIO()
-            with patch.object(search_main, "DEFAULT_DB_PATH", db_path), contextlib.redirect_stdout(buf):
-                search_main.main()
+            with (
+                patch.object(search_main, "DEFAULT_DB_PATH", db_path),
+                contextlib.redirect_stdout(buf),
+            ):
+                search_main.main([])
             output = buf.getvalue()
             self.assertIn("Lekérdezés:", output)
 
@@ -58,6 +61,49 @@ class TestMainPersistence(unittest.TestCase):
                 docs = store.list_documents()
                 titles = {doc.title for doc in docs}
                 self.assertIn("Speciális automata jegyzet", titles)
+
+    def test_ingest_prune_removes_deleted_files_and_keeps_seeded_docs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            docs_dir = tmp_path / "docs"
+            docs_dir.mkdir()
+            db_path = tmp_path / "prune_search.db"
+
+            # Először seedeljük a 4 alapdokumentumot, hogy a prune védelme is tesztelve legyen.
+            search_main.load_documents(db_path)
+
+            first_file = docs_dir / "elso.md"
+            second_file = docs_dir / "masodik.md"
+            first_file.write_text("# Első jegyzet\nTartalom egy.", encoding="utf-8")
+            second_file.write_text("# Második jegyzet\nTartalom kettő.", encoding="utf-8")
+
+            buf = io.StringIO()
+            with (
+                patch.object(search_main, "DEFAULT_DB_PATH", db_path),
+                contextlib.redirect_stdout(buf),
+            ):
+                search_main.main(["--ingest", str(docs_dir), "--db", str(db_path)])
+
+            with SQLiteDocumentStore(db_path) as store:
+                self.assertEqual(store.count(), 6)
+
+            second_file.unlink()
+            buf = io.StringIO()
+            with (
+                patch.object(search_main, "DEFAULT_DB_PATH", db_path),
+                contextlib.redirect_stdout(buf),
+            ):
+                search_main.main(["--ingest", str(docs_dir), "--db", str(db_path), "--prune"])
+
+            self.assertIn("prune aktív", buf.getvalue())
+
+            with SQLiteDocumentStore(db_path) as store:
+                docs = store.list_documents()
+                self.assertEqual(len(docs), 5)
+                titles = {doc.title for doc in docs}
+                self.assertIn("Fordított index és TF-IDF alapok", titles)
+                self.assertIn("Első jegyzet", titles)
+                self.assertNotIn("Második jegyzet", titles)
 
 
 if __name__ == "__main__":

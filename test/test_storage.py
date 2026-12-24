@@ -101,6 +101,43 @@ class TestSQLiteDocumentStore(unittest.TestCase):
     def test_get_missing_document_returns_none(self) -> None:
         self.assertIsNone(self.store.get_document("nem-letezik"))
 
+    def test_prune_missing_documents_keeps_seeded_and_non_file_urls(self) -> None:
+        seeded_doc = Document(
+            doc_id="seed-1",
+            title="Seed doksi",
+            url="https://example.local/seed-1",
+            text="Beépített mintadokumentum.",
+        )
+        external_doc = Document(
+            doc_id="ext-1",
+            title="Külső doksi",
+            url="https://example.org/ext-1",
+            text="Nem file:// URL-ű bejegyzés.",
+        )
+        keep_file_doc = Document(
+            doc_id="file-keep",
+            title="Megmaradó fájl",
+            url="file:///tmp/docs/keep.md",
+            text="Még létezik a mappában.",
+        )
+        stale_file_doc = Document(
+            doc_id="file-stale",
+            title="Törölt fájl",
+            url="file:///tmp/docs/stale.md",
+            text="Már eltűnt a mappából.",
+        )
+
+        self.store.upsert_document(seeded_doc, source="seed")
+        self.store.upsert_document(external_doc, source="manual")
+        self.store.upsert_document(keep_file_doc, source="keep.md")
+        self.store.upsert_document(stale_file_doc, source="stale.md")
+
+        deleted = self.store.prune_missing_documents(["file-keep"])
+        self.assertEqual(deleted, 1)
+
+        remaining_ids = {doc.doc_id for doc in self.store.list_documents()}
+        self.assertEqual(remaining_ids, {"seed-1", "ext-1", "file-keep"})
+
 
 if __name__ == "__main__":
     unittest.main()

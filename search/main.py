@@ -76,19 +76,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--db",
         type=Path,
-        default=DEFAULT_DB_PATH,
+        default=None,
         help="SQLite adatbázisfájl elérési útja (alapértelmezett: search.db).",
+    )
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="A --ingest során hiányzó fájlokhoz tartozó SQLite dokumentumok törlése.",
     )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    db_path = args.db
+    db_path = args.db if args.db is not None else DEFAULT_DB_PATH
 
     if args.ingest is not None:
-        count = ingest_directory(args.ingest, db_path=db_path)
-        print(f"Beindexelve {count} dokumentum a(z) '{args.ingest}' mappából ({db_path}).")
+        count = ingest_directory(args.ingest, db_path=db_path, prune=args.prune)
+        prune_info = " (prune aktív)" if args.prune else ""
+        print(f"Beindexelve {count} dokumentum a(z) '{args.ingest}' mappából ({db_path}){prune_info}.")
+    elif args.prune:
+        print("Figyelem: a --prune kapcsoló csak --ingest mellett aktív, törlés nem történt.")
 
     docs = load_documents(db_path)
 

@@ -101,10 +101,18 @@ def load_documents_from_directory(
     return loaded
 
 
-def ingest_directory(directory: str | Path, db_path: str | Path = "search.db") -> int:
+def ingest_directory(
+    directory: str | Path,
+    db_path: str | Path = "search.db",
+    *,
+    prune: bool = False,
+) -> int:
     items = load_documents_from_directory(directory)
+    keep_ids = [item.document.doc_id for item in items]
     with SQLiteDocumentStore(db_path) as store:
         for item in items:
             store.upsert_document(item.document, source=item.source)
+        if prune:
+            store.prune_missing_documents(keep_ids)
     return len(items)
 

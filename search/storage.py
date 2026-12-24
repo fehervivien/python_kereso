@@ -117,6 +117,37 @@ class SQLiteDocumentStore:
             )
         return cur.rowcount > 0
 
+    def prune_missing_documents(
+            self,
+            keep_doc_ids: Iterable[str],
+            *,
+            exclude_sources: Iterable[str] = ("seed",),
+            only_file_urls: bool = True,
+    ) -> int:
+        keep_set = set(keep_doc_ids)
+        excluded = [s for s in exclude_sources if s is not None]
+
+        conditions: list[str] = []
+        params: list[object] = []
+
+        if excluded:
+            placeholders = ", ".join("?" for _ in excluded)
+            conditions.append(f"(source IS NULL OR source NOT IN ({placeholders}))")
+            params.extend(excluded)
+
+        if only_file_urls:
+            conditions.append("url LIKE 'file://%'")
+
+        if keep_set:
+            keep_placeholders = ", ".join("?" for _ in keep_set)
+            conditions.append(f"doc_id NOT IN ({keep_placeholders})")
+            params.extend(sorted(keep_set))
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        with self._conn:
+            cur = self._conn.execute(f"DELETE FROM documents {where_clause}", params)
+        return cur.rowcount
+
     def count(self) -> int:
         row = self._conn.execute("SELECT COUNT(*) AS cnt FROM documents").fetchone()
         return int(row["cnt"]) if row is not None else 0
