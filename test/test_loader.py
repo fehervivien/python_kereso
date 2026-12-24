@@ -89,6 +89,24 @@ class TestLoader(unittest.TestCase):
                 self.assertEqual(len(stored), 1)
                 self.assertIn("Frissített szöveg.", stored[0].text)
 
+    def test_loads_utf8_bom_txt_without_leading_bom(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            sample = root / "bom_jegyzet.txt"
+            sample.write_text(
+                "Fordított index és automaták alapjai.\nMásodik sor.",
+                encoding="utf-8-sig",
+            )
+
+            docs = load_documents_from_directory(root)
+
+            self.assertEqual(len(docs), 1)
+            doc = docs[0].document
+            self.assertFalse(doc.title.startswith("\ufeff"))
+            self.assertFalse(doc.text.startswith("\ufeff"))
+            self.assertEqual(doc.title, "Fordított index és automaták alapjai.")
+            self.assertIn("Második sor.", doc.text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -78,7 +78,7 @@ def load_documents_from_directory(
         if path.stat().st_size > max_bytes:
             continue
 
-        raw_text = path.read_text(encoding="utf-8", errors="replace")
+        raw_text = path.read_text(encoding="utf-8-sig", errors="replace")
         if not raw_text.strip():
             continue
 
